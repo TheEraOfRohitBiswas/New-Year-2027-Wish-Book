@@ -1,0 +1,1488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#05091a">
+<meta name="description" content="A magical 3D Happy New Year 2027 greeting book.">
+<title>Happy New Year 2027 · The Wish Book</title>
+<style>
+/* ============================================================
+   HAPPY NEW YEAR 2027 — THE WISH BOOK
+   Single file · HTML5 + CSS3 + Vanilla JS
+   ============================================================ */
+
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden}
+body{
+  font-family:Georgia,'Times New Roman',serif;
+  background:#05091a;color:#f6efdd;
+  -webkit-tap-highlight-color:transparent;
+  -webkit-user-select:none;user-select:none;
+  touch-action:manipulation;
+}
+button{font-family:inherit}
+
+:root{
+  --pw:400px; --ph:560px; --fs:16px;
+  --gold:#e8c86a; --gold-lt:#f7e3a1; --gold-dp:#b8892b;
+  --navy:#0a1330; --navy-2:#050a1c;
+  --cream:#fbf5e6; --ink:#16264a;
+}
+
+/* ---------- background ---------- */
+.bg{
+  position:fixed;inset:0;z-index:0;
+  background:
+    radial-gradient(900px 620px at 50% -12%, rgba(70,105,220,.42), transparent 62%),
+    radial-gradient(760px 540px at 108% 108%, rgba(190,145,60,.20), transparent 62%),
+    radial-gradient(600px 420px at -10% 90%, rgba(70,105,220,.18), transparent 62%),
+    linear-gradient(165deg,#060c22 0%,#0a1233 42%,#050a1c 100%);
+}
+.bg::after{
+  content:'';position:absolute;inset:0;
+  background:radial-gradient(ellipse at 50% 48%, transparent 38%, rgba(0,0,0,.72) 100%);
+  pointer-events:none;
+}
+#fx{position:fixed;inset:0;z-index:1;pointer-events:none}
+
+/* ---------- loader ---------- */
+#loader{
+  position:fixed;inset:0;z-index:100;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;
+  background:radial-gradient(circle at 50% 45%, #0d1a44 0%, #05091a 70%);
+  transition:opacity .8s ease, visibility .8s ease;
+}
+#loader.hide{opacity:0;visibility:hidden;pointer-events:none}
+.loader-ring{width:96px;height:96px;position:relative;display:grid;place-items:center}
+.loader-ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.loader-ring .trk{fill:none;stroke:rgba(232,200,106,.16);stroke-width:3}
+.loader-ring .arc{
+  fill:none;stroke:url(#lg);stroke-width:3;stroke-linecap:round;
+  stroke-dasharray:270;stroke-dashoffset:270;
+  animation:loadDash 1.6s ease-in-out infinite;
+}
+@keyframes loadDash{
+  0%{stroke-dashoffset:270}
+  55%{stroke-dashoffset:60}
+  100%{stroke-dashoffset:-190}
+}
+.loader-book{font-size:30px;filter:drop-shadow(0 0 14px rgba(232,200,106,.7));animation:breathe 1.8s ease-in-out infinite}
+@keyframes breathe{0%,100%{transform:scale(1);opacity:.85}50%{transform:scale(1.12);opacity:1}}
+.loader-text{font-size:13px;letter-spacing:.34em;text-transform:uppercase;color:#c9b27a}
+.loader-dots::after{content:'';animation:dots 1.4s steps(4,end) infinite}
+@keyframes dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}100%{content:''}}
+
+/* ---------- top bar ---------- */
+.topbar{
+  position:fixed;top:0;right:0;z-index:60;
+  display:flex;gap:10px;padding:14px 16px;
+  padding-top:calc(14px + env(safe-area-inset-top,0px));
+}
+.icon-btn{
+  width:42px;height:42px;border-radius:50%;
+  display:grid;place-items:center;cursor:pointer;
+  background:rgba(232,200,106,.08);
+  border:1px solid rgba(232,200,106,.34);
+  color:#f3dfa4;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  transition:transform .18s, background .25s, box-shadow .25s;
+}
+.icon-btn:hover{background:rgba(232,200,106,.18);box-shadow:0 0 18px rgba(232,200,106,.35)}
+.icon-btn:active{transform:scale(.92)}
+.icon-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.icon-btn.off{opacity:.55}
+
+/* ---------- stage & book ---------- */
+.stage{
+  position:fixed;inset:0;z-index:5;
+  display:flex;align-items:center;justify-content:center;
+  perspective:2200px;perspective-origin:50% 46%;
+  padding-bottom:clamp(72px,10vh,104px);
+}
+.book{
+  position:relative;flex:none;
+  width:calc(var(--pw)*2);height:var(--ph);
+  transform-style:preserve-3d;
+  transform-origin:50% 50%;
+  transition:transform .95s cubic-bezier(.645,.045,.355,1);
+  /* the book's own flat box sits at z=0, in front of the deep leaves —
+     let only the leaf faces receive taps */
+  pointer-events:none;
+}
+
+/* --- opening / closing sequence -------------------------------
+   The cover must NOT swing while the book itself is still sliding
+   and straightening. So: step 1 = the book slides into place and
+   flattens, step 2 = the cover flips open around the spine.      */
+body.opening .book{
+  transition-duration:.62s;
+  transition-timing-function:cubic-bezier(.42,.02,.24,1);
+}
+body.opening .cover .leaf-inner{
+  transition-delay:.34s;
+  transition-duration:.92s;
+  transition-timing-function:cubic-bezier(.58,.02,.3,1);
+}
+body.closing .book{
+  transition-duration:.55s;
+  transition-delay:.66s;
+  transition-timing-function:cubic-bezier(.42,.02,.24,1);
+}
+body.closing .cover .leaf-inner{
+  transition-delay:0s;
+  transition-duration:.82s;
+  transition-timing-function:cubic-bezier(.6,0,.36,1);
+}
+
+/* leaf = one sheet of paper (front + back) */
+.leaf{
+  position:absolute;top:0;left:var(--pw);
+  width:var(--pw);height:100%;
+  transform-style:preserve-3d;
+  --z:calc(var(--i) * -1.6px);
+  pointer-events:none;
+}
+.leaf-inner{
+  position:absolute;inset:0;
+  transform-style:preserve-3d;
+  transform-origin:left center;
+  pointer-events:auto;
+  /* rotate FIRST, then offset: flipping a leaf moves it forward in Z */
+  transform:rotateY(0deg) translateZ(var(--z,-1.6px));
+  transition:transform .95s cubic-bezier(.645,.045,.355,1);
+  will-change:transform;
+}
+.leaf.flipped .leaf-inner{transform:rotateY(-180deg) translateZ(var(--z,-1.6px))}
+
+/* ---- light/shade sweep while a page is turning ------------------ */
+.flip-shade{
+  position:absolute;inset:0;pointer-events:none;opacity:0;z-index:6;
+  background:linear-gradient(to right, rgba(0,0,0,.55), rgba(0,0,0,.10) 45%, rgba(0,0,0,0) 80%);
+}
+.face.back .flip-shade{
+  background:linear-gradient(to left, rgba(0,0,0,.55), rgba(0,0,0,.10) 45%, rgba(0,0,0,0) 80%);
+}
+.leaf.flipping .flip-shade{animation:shadeSweep .95s ease-in-out both}
+.cover.flipping .flip-shade{animation:shadeSweep .95s ease-in-out both}
+body.opening .cover.flipping .flip-shade{animation-duration:.92s;animation-delay:.34s}
+body.closing .cover.flipping .flip-shade{animation-duration:.82s;animation-delay:0s}
+body.rewind .leaf.flipping .flip-shade{animation-duration:.42s}
+@keyframes shadeSweep{
+  0%{opacity:0}
+  45%{opacity:.55}
+  100%{opacity:0}
+}
+
+/* ---- "Read it again": leaves zip back one at a time -------------- */
+body.rewind .leaf-inner{transition-duration:.42s}
+body.rewind .book{transition-duration:.42s}
+
+.face{
+  position:absolute;inset:0;
+  overflow:hidden;
+  backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  border-radius:0 9px 9px 0;
+  box-shadow:0 14px 40px rgba(0,0,0,.55);
+  background:var(--cream);
+}
+.face.back{transform:rotateY(180deg);border-radius:9px 0 0 9px}
+
+/* cover board */
+.cover{
+  position:absolute;top:0;left:var(--pw);
+  width:var(--pw);height:100%;
+  transform-style:preserve-3d;
+  pointer-events:none;
+}
+.cover .leaf-inner{transform:rotateY(0deg) translateZ(7px)}
+.cover.open .leaf-inner{transform:rotateY(-180deg) translateZ(7px)}
+.cover:not(.open) .leaf-inner{pointer-events:auto}
+.cover.open .leaf-inner{pointer-events:none}
+.cover.open{pointer-events:none}
+
+/* right-hand base page (inside back cover) */
+.base{
+  position:absolute;top:0;left:var(--pw);
+  width:var(--pw);height:100%;
+  transform:translateZ(-12px);
+  border-radius:0 9px 9px 0;overflow:hidden;
+  box-shadow:0 14px 40px rgba(0,0,0,.55);
+  pointer-events:auto;
+}
+
+/* ---------- page (paper) ---------- */
+.page{
+  position:absolute;inset:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;
+  padding:1.7em 1.5em;
+  font-size:var(--fs);
+  color:var(--ink);
+  background-color:var(--cream);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.055'/%3E%3C/svg%3E");
+  overflow:hidden;
+}
+/* gold inner frame */
+.page::after{
+  content:'';position:absolute;inset:.62em;
+  border:1px solid rgba(184,137,43,.34);
+  border-radius:5px;pointer-events:none;
+}
+/* spine shading */
+.face.front .page::before{
+  content:'';position:absolute;left:0;top:0;bottom:0;width:16%;
+  background:linear-gradient(to right, rgba(70,50,10,.30), rgba(70,50,10,.06) 55%, transparent);
+  pointer-events:none;z-index:4;
+}
+.face.back .page::before{
+  content:'';position:absolute;right:0;top:0;bottom:0;width:16%;
+  background:linear-gradient(to left, rgba(70,50,10,.30), rgba(70,50,10,.06) 55%, transparent);
+  pointer-events:none;z-index:4;
+}
+
+.kicker{
+  font-size:.6em;letter-spacing:.3em;text-transform:uppercase;
+  color:#b8892b;font-weight:700;margin-bottom:.7em;
+}
+.ptitle{
+  font-size:2.05em;line-height:1.06;font-weight:700;color:var(--ink);
+  letter-spacing:.005em;
+}
+.ptitle em{
+  font-style:normal;
+  background:linear-gradient(180deg,#d8b44a 0%,#a87d1e 42%,#f0d68a 78%,#c9a227 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.divider{color:#c9a227;font-size:.85em;letter-spacing:.62em;margin:.55em 0 .65em;text-indent:.62em}
+.pbody{font-size:.86em;line-height:1.68;color:#3a4763;max-width:21em}
+.pnote{font-size:.72em;font-style:italic;color:#93825c;margin-top:.8em}
+.illus{width:5.2em;height:5.2em;margin:.2em 0 .5em;color:#c9a227}
+
+.wishlist{list-style:none;display:flex;flex-direction:column;gap:.62em;width:100%;max-width:21em}
+.wishlist li{display:flex;gap:.6em;align-items:flex-start;text-align:left}
+.wishlist .wi{color:#c9a227;font-size:.9em;line-height:1.5;flex:none}
+.wishlist b{display:block;font-size:.8em;color:var(--ink);letter-spacing:.01em}
+.wishlist span.t{display:block;font-size:.72em;line-height:1.5;color:#5c6782}
+
+.quote{font-size:1.28em;line-height:1.5;font-style:italic;color:#2c3a5c;max-width:16em}
+.qmark{font-size:2.6em;line-height:.6;color:#d8b44a;font-family:Georgia,serif}
+.qsub{font-size:.66em;letter-spacing:.24em;text-transform:uppercase;color:#b8892b;margin-top:.4em}
+
+/* ---------- gold button ---------- */
+.gold-btn{
+  cursor:pointer;border:none;margin-top:1.1em;
+  padding:.78em 1.5em;border-radius:999px;
+  font-size:.78em;font-weight:700;letter-spacing:.09em;color:#2a1d00;
+  background:linear-gradient(180deg,#fff4c9 0%,#e8c86a 42%,#c9a227 58%,#f7e3a1 100%);
+  box-shadow:0 6px 18px rgba(201,162,39,.42), inset 0 1px 0 rgba(255,255,255,.85), 0 0 0 1px rgba(138,106,30,.5);
+  animation:pulseGold 2.6s ease-in-out infinite;
+  transition:transform .18s ease;
+  white-space:nowrap;
+}
+.gold-btn:hover{transform:translateY(-1px)}
+.gold-btn:active{transform:scale(.95)}
+@keyframes pulseGold{
+  0%,100%{box-shadow:0 6px 18px rgba(201,162,39,.38), inset 0 1px 0 rgba(255,255,255,.85), 0 0 0 1px rgba(138,106,30,.5)}
+  50%{box-shadow:0 8px 32px rgba(232,200,106,.85), inset 0 1px 0 rgba(255,255,255,.95), 0 0 0 1px rgba(138,106,30,.5)}
+}
+.gold-btn.small{font-size:.68em;padding:.62em 1.2em;animation:none;box-shadow:0 4px 14px rgba(201,162,39,.4), inset 0 1px 0 rgba(255,255,255,.85)}
+
+/* ---------- surprise block ---------- */
+.surprise{
+  max-height:0;opacity:0;overflow:hidden;
+  transition:max-height .75s cubic-bezier(.2,.8,.3,1), opacity .55s ease, margin .6s;
+  width:100%;display:flex;justify-content:center;
+}
+.surprise.revealed{max-height:26em;opacity:1;margin-top:.7em}
+.surprise-inner{
+  border:1px solid rgba(184,137,43,.55);border-radius:9px;
+  background:linear-gradient(180deg,rgba(255,247,220,.95),rgba(250,236,196,.9));
+  padding:.85em 1em;max-width:20em;
+  box-shadow:0 8px 26px rgba(184,137,43,.3), inset 0 0 0 3px rgba(255,255,255,.6);
+  animation:surpriseIn .8s cubic-bezier(.2,1.5,.4,1) both;
+}
+@keyframes surpriseIn{
+  0%{transform:scale(.6) rotate(-4deg);opacity:0}
+  60%{transform:scale(1.06) rotate(1deg);opacity:1}
+  100%{transform:scale(1) rotate(0);opacity:1}
+}
+.surprise-inner .se{font-size:1.5em;line-height:1.1;display:block}
+.surprise-inner h3{font-size:.9em;letter-spacing:.14em;text-transform:uppercase;color:#a87d1e;margin:.25em 0 .35em}
+.surprise-inner p{font-size:.72em;line-height:1.6;color:#3a4763}
+.surprise-inner .sp-sign{font-size:.68em;font-style:italic;color:#93825c;margin-top:.5em}
+
+/* ---------- COVER ---------- */
+.cover-front{
+  background:
+    radial-gradient(120% 90% at 50% 0%, #1b2f6b 0%, #0d1a44 45%, #060c22 100%);
+  color:#f3dfa4;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:.25em;padding:1.6em 1.3em;position:absolute;inset:0;overflow:hidden;
+  border-radius:0 9px 9px 0;
+}
+.cover-front::before{
+  content:'';position:absolute;inset:.55em;
+  border:1.5px solid rgba(232,200,106,.6);
+  border-radius:5px;
+  box-shadow:inset 0 0 0 .28em rgba(232,200,106,.14), 0 0 22px rgba(232,200,106,.18);
+  pointer-events:none;
+}
+.cover-front::after{
+  content:'';position:absolute;inset:.95em;
+  border:1px solid rgba(232,200,106,.28);border-radius:3px;pointer-events:none;
+}
+/* spine strip */
+.spine-strip{
+  position:absolute;left:0;top:0;bottom:0;width:1.1em;
+  background:linear-gradient(90deg, rgba(0,0,0,.75), rgba(232,200,106,.22) 45%, rgba(0,0,0,.35));
+  border-right:1px solid rgba(232,200,106,.35);
+}
+.cover-glow{
+  position:absolute;width:120%;height:60%;left:-10%;top:-18%;
+  background:radial-gradient(ellipse at 50% 50%, rgba(232,200,106,.28), transparent 68%);
+  filter:blur(6px);animation:coverGlow 5s ease-in-out infinite;pointer-events:none;
+}
+@keyframes coverGlow{0%,100%{opacity:.55;transform:scale(1)}50%{opacity:1;transform:scale(1.08)}}
+
+.cover-stars{position:absolute;inset:0;pointer-events:none}
+.cover-stars i{
+  position:absolute;width:3px;height:3px;border-radius:50%;
+  background:#fff6d0;box-shadow:0 0 6px rgba(255,240,180,.95);
+  animation:twinkle 2.6s ease-in-out infinite;
+}
+@keyframes twinkle{0%,100%{opacity:.15;transform:scale(.7)}50%{opacity:1;transform:scale(1.35)}}
+
+.cover-top{
+  position:relative;z-index:2;
+  font-size:.56em;letter-spacing:.42em;text-transform:uppercase;
+  color:#c9b27a;margin-bottom:.6em;
+}
+.cover-title{
+  position:relative;z-index:2;
+  font-size:1.62em;line-height:1.16;letter-spacing:.16em;font-weight:700;
+  color:#f0d68a;text-align:center;
+  text-shadow:0 1px 0 #6d5214, 0 2px 4px rgba(0,0,0,.75), 0 0 26px rgba(232,200,106,.4);
+}
+.cover-year{
+  position:relative;z-index:2;
+  font-size:4.1em;line-height:1;letter-spacing:.05em;font-weight:700;
+  background:linear-gradient(180deg,#fff8d8 0%,#f0d68a 22%,#c9a227 48%,#f7e3a1 70%,#d8b44a 100%);
+  background-size:100% 220%;
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 2px 2px rgba(0,0,0,.65)) drop-shadow(0 0 18px rgba(232,200,106,.55));
+  animation:yearShimmer 4.5s ease-in-out infinite;
+  margin:.06em 0 .1em;
+}
+@keyframes yearShimmer{0%,100%{background-position:0 0}50%{background-position:0 100%}}
+.cover-orn{position:relative;z-index:2;width:8.5em;height:1em;color:#c9a227;opacity:.9;margin-bottom:.2em}
+.cover-sub{
+  position:relative;z-index:2;font-size:.62em;letter-spacing:.16em;
+  color:#9fb0d8;margin-bottom:1.3em;text-align:center;
+}
+.cover-btn-wrap{position:relative;z-index:3}
+.cover-front .gold-btn{font-size:.66em;padding:.85em 1.5em;letter-spacing:.1em}
+
+/* shine sweep across cover */
+.cover-shine{
+  position:absolute;top:-60%;left:-60%;width:60%;height:220%;
+  background:linear-gradient(90deg,transparent,rgba(255,245,200,.16),transparent);
+  transform:rotate(22deg);
+  animation:sweep 6.5s ease-in-out infinite;pointer-events:none;
+}
+@keyframes sweep{
+  0%{left:-70%}
+  55%{left:130%}
+  100%{left:130%}
+}
+
+/* inside cover page */
+.inside-cover{background-color:#f4ecd6}
+
+/* ---------- controls ---------- */
+.controls{
+  position:fixed;left:50%;bottom:0;transform:translateX(-50%);
+  z-index:40;display:flex;align-items:center;gap:16px;
+  padding:0 0 calc(16px + env(safe-area-inset-bottom,0px));
+  transition:opacity .45s ease, transform .45s ease;
+}
+body:not(.is-open) .controls{opacity:0;pointer-events:none;transform:translateX(-50%) translateY(14px)}
+.nav-btn{
+  width:46px;height:46px;border-radius:50%;cursor:pointer;
+  display:grid;place-items:center;
+  background:rgba(232,200,106,.1);
+  border:1px solid rgba(232,200,106,.45);
+  color:#f3dfa4;
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  transition:transform .18s, background .25s, opacity .25s;
+}
+.nav-btn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nav-btn:hover:not(:disabled){background:rgba(232,200,106,.22)}
+.nav-btn:active:not(:disabled){transform:scale(.92)}
+.nav-btn:disabled{opacity:.28;cursor:default}
+.pager{
+  font-size:13px;letter-spacing:.22em;color:#d8c48c;
+  font-variant-numeric:tabular-nums;min-width:78px;text-align:center;
+}
+.pager .sep{opacity:.5;margin:0 .35em}
+
+.hint{
+  position:fixed;left:50%;bottom:calc(74px + env(safe-area-inset-bottom,0px));
+  transform:translateX(-50%);
+  font-size:11px;letter-spacing:.18em;text-transform:uppercase;
+  color:rgba(216,196,140,.5);z-index:39;pointer-events:none;
+  transition:opacity .5s;white-space:nowrap;
+}
+body:not(.is-open) .hint{opacity:0}
+
+/* ---------- butterflies ---------- */
+.butterfly{
+  position:fixed;z-index:8;pointer-events:none;
+  width:34px;height:28px;opacity:.9;
+  filter:drop-shadow(0 0 8px rgba(232,200,106,.6));
+  will-change:transform;
+}
+.butterfly svg{width:100%;height:100%;overflow:visible}
+.butterfly .wing-l,.butterfly .wing-r{transform-origin:30px 26px}
+.butterfly .wing-l{animation:flapL .28s ease-in-out infinite alternate}
+.butterfly .wing-r{animation:flapR .28s ease-in-out infinite alternate}
+@keyframes flapL{from{transform:scaleX(1)}to{transform:scaleX(.45)}}
+@keyframes flapR{from{transform:scaleX(1)}to{transform:scaleX(.45)}}
+
+.bf1{animation:fly1 26s linear infinite}
+.bf2{animation:fly2 34s linear infinite;animation-delay:-8s;width:26px;height:22px}
+.bf3{animation:fly3 40s linear infinite;animation-delay:-18s;width:22px;height:18px}
+@keyframes fly1{
+  0%{transform:translate(-10vw,80vh) rotate(-8deg)}
+  25%{transform:translate(24vw,42vh) rotate(6deg)}
+  50%{transform:translate(52vw,62vh) rotate(-5deg)}
+  75%{transform:translate(78vw,30vh) rotate(7deg)}
+  100%{transform:translate(112vw,66vh) rotate(-4deg)}
+}
+@keyframes fly2{
+  0%{transform:translate(108vw,20vh) rotate(6deg)}
+  30%{transform:translate(70vw,55vh) rotate(-7deg)}
+  60%{transform:translate(36vw,26vh) rotate(5deg)}
+  100%{transform:translate(-14vw,60vh) rotate(-6deg)}
+}
+@keyframes fly3{
+  0%{transform:translate(20vw,110vh) rotate(4deg)}
+  40%{transform:translate(62vw,64vh) rotate(-6deg)}
+  70%{transform:translate(30vw,36vh) rotate(5deg)}
+  100%{transform:translate(80vw,-14vh) rotate(-3deg)}
+}
+
+/* ---------- floating sparkles ---------- */
+.sparkle{
+  position:fixed;z-index:7;pointer-events:none;
+  width:7px;height:7px;border-radius:50%;
+  background:radial-gradient(circle,#fff9e2 0%,rgba(232,200,106,.75) 42%,transparent 72%);
+  animation:floatSpark linear infinite;
+}
+@keyframes floatSpark{
+  0%{transform:translateY(0) scale(.3);opacity:0}
+  15%{opacity:.95}
+  70%{opacity:.6}
+  100%{transform:translateY(-160px) scale(1.3);opacity:0}
+}
+
+/* ---------- footer credit ---------- */
+.credit{
+  position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));
+  transform:translateX(-50%);
+  font-size:9.5px;letter-spacing:.16em;color:rgba(216,196,140,.34);
+  z-index:38;pointer-events:none;white-space:nowrap;
+}
+
+/* ---------- mobile tweaks ---------- */
+@media (max-width:819px){
+  .topbar{padding:10px 12px;gap:8px}
+  .icon-btn{width:38px;height:38px}
+  .icon-btn svg{width:18px;height:18px}
+  .nav-btn{width:44px;height:44px}
+  .credit{font-size:8.5px}
+  .hint{display:none}
+}
+@media (max-height:520px){
+  .hint{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .bf1,.bf2,.bf3,.sparkle,.cover-shine{display:none}
+}
+</style>
+</head>
+<body>
+
+<!-- ===== SVG gradient defs ===== -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f7e3a1"/>
+      <stop offset="100%" stop-color="#b8892b"/>
+    </linearGradient>
+    <linearGradient id="goldG" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fff4c9"/>
+      <stop offset="45%" stop-color="#e8c86a"/>
+      <stop offset="100%" stop-color="#a87d1e"/>
+    </linearGradient>
+    <radialGradient id="moonG" cx="35%" cy="30%">
+      <stop offset="0%" stop-color="#fff6d0"/>
+      <stop offset="100%" stop-color="#d8b44a"/>
+    </radialGradient>
+    <linearGradient id="wingG" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fff0b8"/>
+      <stop offset="50%" stop-color="#e8c86a"/>
+      <stop offset="100%" stop-color="#b8892b"/>
+    </linearGradient>
+  </defs>
+</svg>
+
+<!-- ===== loader ===== -->
+<div id="loader">
+  <div class="loader-ring">
+    <svg viewBox="0 0 100 100">
+      <circle class="trk" cx="50" cy="50" r="43"/>
+      <circle class="arc" cx="50" cy="50" r="43"/>
+    </svg>
+    <span class="loader-book">✦</span>
+  </div>
+  <div class="loader-text">Opening your wish book<span class="loader-dots"></span></div>
+</div>
+
+<div class="bg"></div>
+<canvas id="fx"></canvas>
+
+<!-- ===== top bar ===== -->
+<div class="topbar">
+  <button id="muteBtn" class="icon-btn" aria-label="Toggle music" title="Music on/off">
+    <svg id="iconSound" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9a4 4 0 0 1 0 6"/><path d="M19.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+  </button>
+  <button id="fsBtn" class="icon-btn" aria-label="Fullscreen" title="Fullscreen">
+    <svg viewBox="0 0 24 24"><path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/></svg>
+  </button>
+</div>
+
+<!-- ===== the book ===== -->
+<div class="stage">
+  <div class="book" id="book">
+    <div class="base" id="base"></div>
+  </div>
+</div>
+
+<!-- ===== controls ===== -->
+<div class="hint" id="hint">Tap the page edges · or swipe · or use ← →</div>
+<div class="controls">
+  <button class="nav-btn" id="prevBtn" aria-label="Previous page">
+    <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+  </button>
+  <div class="pager"><span id="pageNow">01</span><span class="sep">/</span><span id="pageTot">05</span></div>
+  <button class="nav-btn" id="nextBtn" aria-label="Next page">
+    <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>
+  </button>
+</div>
+
+<div class="credit">Dev:- @INDIAN_ROHIT_YT · v1.3 · 31 Dec 2026</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =========================================================
+     0. SHORTHANDS
+     ========================================================= */
+  const root   = document.documentElement;
+  const book   = document.getElementById('book');
+  const baseEl = document.getElementById('base');
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const pageNow = document.getElementById('pageNow');
+  const pageTot = document.getElementById('pageTot');
+
+  const MAX_PAGE = 8;   // pageIndex 0..8  (9 faces incl. back cover)
+  const TOTAL_SPREADS = 5;
+
+  let isOpen = false;
+  let pageIndex = 0;
+  let MOBILE = false;
+  let PW = 400, PH = 560;
+
+  /* =========================================================
+     1. PAGE CONTENT
+     ========================================================= */
+  const ornament = (cls) => `
+    <svg class="${cls || 'divider-svg'}" viewBox="0 0 140 16" width="140" height="16" aria-hidden="true"
+         style="display:block;margin:.5em 0 .7em;color:#c9a227">
+      <path d="M4 8h48M88 8h48" stroke="currentColor" stroke-width="1" opacity=".55"/>
+      <path d="M70 1l2.1 5 5 2.1-5 2.1-2.1 5-2.1-5-5-2.1 5-2.1z" fill="currentColor"/>
+      <circle cx="57" cy="8" r="1.4" fill="currentColor" opacity=".7"/>
+      <circle cx="83" cy="8" r="1.4" fill="currentColor" opacity=".7"/>
+    </svg>`;
+
+  const PAGES = {};
+
+  PAGES.welcome = `
+    <div class="kicker">January 1 · 2027</div>
+    <h2 class="ptitle">Welcome,<br><em>2027</em></h2>
+    ${ornament()}
+    <p class="pbody">A brand new year has opened its doors — and it chose you. May these 365 days be gentle with your heart, generous with your dreams, and loud with laughter.</p>
+    <p class="pnote">Turn the page, your wishes are waiting…</p>`;
+
+  PAGES.wishes = `
+    <div class="kicker">Chapter Two</div>
+    <h2 class="ptitle">Special<br><em>Wishes</em></h2>
+    ${ornament()}
+    <ul class="wishlist">
+      <li><span class="wi">♥</span><div><b>Health that stays</b><span class="t">A body that feels light and a mind that feels calm.</span></div></li>
+      <li><span class="wi">♥</span><div><b>Time that matters</b><span class="t">Slow mornings, long hugs, and people who feel like home.</span></div></li>
+      <li><span class="wi">♥</span><div><b>Luck that shows up</b><span class="t">The right door opening just as you knock.</span></div></li>
+      <li><span class="wi">♥</span><div><b>Peace that lasts</b><span class="t">Quiet nights and a heart with nothing to prove.</span></div></li>
+    </ul>`;
+
+  PAGES.dreams = `
+    <div class="kicker">Chapter Three</div>
+    <h2 class="ptitle">New<br><em>Dreams</em></h2>
+    <svg class="illus" viewBox="0 0 100 100" aria-hidden="true">
+      <path d="M62 12a40 40 0 1 0 26 72 32 32 0 1 1-26-72z" fill="url(#moonG)"/>
+      <circle cx="80" cy="20" r="2.2" fill="#e8c86a"/>
+      <circle cx="90" cy="40" r="1.6" fill="#e8c86a"/>
+      <circle cx="70" cy="6" r="1.4" fill="#e8c86a"/>
+      <path d="M18 22l1.6 3.6L23 27l-3.4 1.4L18 32l-1.6-3.6L13 27l3.4-1.4z" fill="#d8b44a"/>
+    </svg>
+    <p class="pbody">Dream a little bigger this year. The things you keep imagining are not foolish — they are directions. Write them down, take one small step, and let 2027 surprise you.</p>
+    <p class="pnote">Every beautiful thing began as a wish said out loud.</p>`;
+
+  PAGES.happiness = `
+    <div class="kicker">Chapter Four</div>
+    <h2 class="ptitle">Happiness</h2>
+    <svg class="illus" viewBox="0 0 100 100" aria-hidden="true">
+      <circle cx="50" cy="50" r="19" fill="url(#moonG)"/>
+      <g stroke="#d8b44a" stroke-width="3.4" stroke-linecap="round">
+        <path d="M50 8v10M50 82v10M8 50h10M82 50h10M20 20l7 7M73 73l7 7M80 20l-7 7M27 73l-7 7"/>
+      </g>
+    </svg>
+    <p class="pbody">May happiness find you in small, ordinary places — a warm cup, a familiar voice, a song you had almost forgotten. You do not have to chase it. It is already walking beside you.</p>
+    <p class="pnote">Look up. It is closer than you think.</p>`;
+
+  PAGES.success = `
+    <div class="kicker">Chapter Five</div>
+    <h2 class="ptitle">Success</h2>
+    <svg class="illus" viewBox="0 0 100 100" aria-hidden="true">
+      <path d="M30 10h40v18a20 20 0 0 1-40 0z" fill="url(#goldG)"/>
+      <path d="M30 14H18a12 12 0 0 0 12 14M70 14h12a12 12 0 0 1-12 14" fill="none" stroke="#c9a227" stroke-width="3.4" stroke-linecap="round"/>
+      <rect x="45" y="48" width="10" height="14" fill="#c9a227"/>
+      <rect x="30" y="62" width="40" height="7" rx="2" fill="url(#goldG)"/>
+      <rect x="24" y="72" width="52" height="9" rx="3" fill="#c9a227"/>
+      <path d="M50 18l2 4.2 4.6.6-3.4 3.2.9 4.6-4.1-2.3-4.1 2.3.9-4.6-3.4-3.2 4.6-.6z" fill="#fff8d8" opacity=".85"/>
+    </svg>
+    <p class="pbody">May your hard work meet good timing. May every effort return something you are proud of. And on the days it feels slow — remember that growth is quiet before it is loud.</p>
+    <p class="pnote">One step today. That is all it ever takes.</p>`;
+
+  PAGES.quote = `
+    <div class="qmark">“</div>
+    <p class="quote">The best is yet to come — and it starts today.</p>
+    ${ornament()}
+    <div class="qsub">A thought to carry into 2027</div>`;
+
+  PAGES.surprise = `
+    <div class="kicker">Chapter Six</div>
+    <h2 class="ptitle">One Last<br><em>Surprise</em></h2>
+    ${ornament()}
+    <p class="pbody">There is something small waiting for you behind this door…</p>
+    <button class="gold-btn" id="unlockBtn">🎁 UNLOCK MY SPECIAL WISH 🎁</button>
+    <div class="surprise" id="surpriseBox">
+      <div class="surprise-inner">
+        <span class="se">🌟</span>
+        <h3>Your Special Wish</h3>
+        <p>May 2027 give you a year worth remembering — a heart that stays light, a mind that stays clear, and good news that keeps arriving when you least expect it. You have come this far; you are stronger than you think and kinder than you know. May you get everything you deserve, and a little more.</p>
+        <p class="sp-sign">Happy New Year, 2027! 🎉</p>
+      </div>
+    </div>`;
+
+  PAGES.thanks = `
+    <div class="kicker">The Last Page</div>
+    <h2 class="ptitle">Thank<br><em>You</em></h2>
+    ${ornament()}
+    <p class="pbody">This is the end of the book — not of the story. Close it gently, carry the wishes with you, and come back whenever you need a little light.</p>
+    <p class="pnote">See you in 2028. ✦</p>`;
+
+  PAGES.insideCover = `
+    <div class="kicker">A Little Gift</div>
+    <h2 class="ptitle">For You,<br><em>With Love</em></h2>
+    ${ornament()}
+    <p class="pbody">This book has no price, no shelf and no due date. It was made only for you — to keep, to re-read, and to begin the new year with a smile.</p>
+    <p class="pnote">Happy New Year 2027 ✦</p>`;
+
+  PAGES.backCover = `
+    <div class="kicker">2027</div>
+    <h2 class="ptitle">Happy<br><em>New Year</em></h2>
+    ${ornament()}
+    <p class="pbody">May this year be your kindest one yet.</p>
+    <button class="gold-btn small" id="restartBtn">↺ Read it again</button>
+    <p class="pnote" style="margin-top:1.2em">Dev:- @INDIAN_ROHIT_YT</p>`;
+
+  /* =========================================================
+     2. BUILD THE BOOK
+     ========================================================= */
+  const LEAVES = [
+    { front: PAGES.welcome,   back: PAGES.wishes },
+    { front: PAGES.dreams,    back: PAGES.happiness },
+    { front: PAGES.success,   back: PAGES.quote },
+    { front: PAGES.surprise,  back: PAGES.thanks }
+  ];
+
+  const leafEls = [];
+
+  LEAVES.forEach(function (lv, i) {
+    const leaf = document.createElement('div');
+    leaf.className = 'leaf';
+    leaf.style.setProperty('--i', String(i + 1));
+    leaf.innerHTML =
+      '<div class="leaf-inner">' +
+        '<div class="face front"><div class="page">' + lv.front + '</div><div class="flip-shade"></div></div>' +
+        '<div class="face back"><div class="page">' + lv.back + '</div><div class="flip-shade"></div></div>' +
+      '</div>';
+    book.appendChild(leaf);
+    leafEls.push(leaf);
+  });
+
+  /* ---- cover ---- */
+  const cover = document.createElement('div');
+  cover.className = 'cover';
+  cover.id = 'cover';
+
+  let starHTML = '';
+  for (let i = 0; i < 34; i++) {
+    const x = (Math.random() * 96 + 2).toFixed(1);
+    const y = (Math.random() * 94 + 3).toFixed(1);
+    const d = (Math.random() * 2.6).toFixed(2);
+    const s = (Math.random() * 0.9 + 0.5).toFixed(2);
+    starHTML += '<i style="left:' + x + '%;top:' + y + '%;animation-delay:-' + d + 's;transform:scale(' + s + ')"></i>';
+  }
+
+  cover.innerHTML =
+    '<div class="leaf-inner">' +
+      '<div class="face front">' +
+        '<div class="cover-front">' +
+          '<div class="spine-strip"></div>' +
+          '<div class="cover-glow"></div>' +
+          '<div class="cover-shine"></div>' +
+          '<div class="cover-stars">' + starHTML + '</div>' +
+          '<div class="cover-top">The Wish Book</div>' +
+          '<h1 class="cover-title">HAPPY<br>NEW YEAR</h1>' +
+          '<div class="cover-year">2027</div>' +
+          '<svg class="cover-orn" viewBox="0 0 140 16" aria-hidden="true">' +
+            '<path d="M6 8h46M88 8h46" stroke="currentColor" stroke-width="1.2" opacity=".6"/>' +
+            '<path d="M70 1l2.2 5.2 5.2 2.2-5.2 2.2L70 15l-2.2-4.4L62.6 8.4l5.2-2.2z" fill="currentColor"/>' +
+            '<circle cx="56" cy="8" r="1.6" fill="currentColor" opacity=".75"/>' +
+            '<circle cx="84" cy="8" r="1.6" fill="currentColor" opacity=".75"/>' +
+          '</svg>' +
+          '<div class="cover-sub">A little book of wishes, made just for you</div>' +
+          '<div class="cover-btn-wrap"><button class="gold-btn" id="openBtn">✨ OPEN YOUR WISH BOOK ✨</button></div>' +
+        '</div>' +
+        '<div class="flip-shade"></div>' +
+      '</div>' +
+      '<div class="face back"><div class="page inside-cover">' + PAGES.insideCover + '</div><div class="flip-shade"></div></div>' +
+    '</div>';
+
+  book.appendChild(cover);
+
+  baseEl.innerHTML = '<div class="page">' + PAGES.backCover + '</div>';
+
+  /* =========================================================
+     3. LAYOUT
+     ========================================================= */
+  function layout() {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    MOBILE = vw < 760;
+
+    let pw, ph;
+    if (MOBILE) {
+      // single-page mode: the page fills the viewport width so the
+      // neighbouring page stays completely off-screen
+      pw = vw;
+      ph = Math.min(vh * 0.66, pw * 1.45);
+    } else {
+      pw = Math.min((vw - 150) / 2, 430);
+      ph = Math.min(vh * 0.72, pw * 1.42);
+    }
+
+    PW = Math.round(pw);
+    PH = Math.round(ph);
+
+    root.style.setProperty('--pw', PW + 'px');
+    root.style.setProperty('--ph', PH + 'px');
+    root.style.setProperty('--fs', (PW * 0.042).toFixed(2) + 'px');
+
+    // keep pageIndex valid when switching between 1-page and 2-page mode
+    if (!MOBILE && pageIndex % 2 === 1) {
+      pageIndex = Math.min(MAX_PAGE, pageIndex + 1);
+    }
+    applyState();
+  }
+
+  /* =========================================================
+     4. STATE MACHINE
+     ========================================================= */
+  function applyState() {
+    // --- book transform ---
+    let tx;
+    if (!isOpen) {
+      tx = -PW / 2;
+    } else if (MOBILE) {
+      tx = (pageIndex % 2 === 0) ? -PW / 2 : PW / 2;
+    } else {
+      tx = 0;
+    }
+    book.style.transform =
+      'translateX(' + tx + 'px) rotateY(' + (isOpen ? 0 : -11) + 'deg) rotateX(' + (isOpen ? 0 : 3) + 'deg)';
+
+    // --- which leaves are flipped ---
+    leafEls.forEach(function (lf, i) {
+      const shouldFlip = pageIndex >= 2 * (i + 1) - 1;
+      if (lf.classList.contains('flipped') !== shouldFlip) {
+        lf.classList.toggle('flipped', shouldFlip);
+        flashFlip(lf);
+      }
+    });
+
+    // --- cover ---
+    if (cover.classList.contains('open') !== isOpen) {
+      cover.classList.toggle('open', isOpen);
+      flashFlip(cover);
+    }
+
+    document.body.classList.toggle('is-open', isOpen);
+
+    // --- UI ---
+    const spread = Math.floor((pageIndex + 1) / 2); // 0..4
+    pageNow.textContent = String(spread + 1).padStart(2, '0');
+    pageTot.textContent = String(TOTAL_SPREADS).padStart(2, '0');
+    prevBtn.disabled = false;
+    nextBtn.disabled = pageIndex >= MAX_PAGE;
+  }
+
+  /* =========================================================
+     5. NAVIGATION
+     ========================================================= */
+  /* ---- open / close sequence: slide first, then flip the cover ---- */
+  let seqTimer = null;
+
+  function seqStart(kind) {
+    document.body.classList.remove('opening', 'closing');
+    document.body.classList.add(kind);
+    clearTimeout(seqTimer);
+    seqTimer = setTimeout(function () {
+      document.body.classList.remove('opening', 'closing');
+    }, 1700);
+  }
+
+  /* ---- one page-turn at a time -------------------------------
+     Two leaves flipping together cross each other's 3D planes and
+     look like a glitch, so a turn is locked until it has finished. */
+  const FLIP_MS = 950;
+  let busy = false, busyTimer = null;
+
+  function lock(ms) {
+    busy = true;
+    clearTimeout(busyTimer);
+    busyTimer = setTimeout(function () { busy = false; }, ms);
+  }
+
+  /* ---- run the light/shade sweep for one turning leaf ---- */
+  function flashFlip(el) {
+    el.classList.remove('flipping');
+    void el.offsetWidth;              // restart the CSS animation
+    el.classList.add('flipping');
+    clearTimeout(el._flipT);
+    el._flipT = setTimeout(function () { el.classList.remove('flipping'); }, 1200);
+  }
+
+  function openBook() {
+    if (isOpen || busy) return;
+    isOpen = true;
+    pageIndex = 0;
+    ensureAudio();
+    sfxOpen();
+    startMusic();
+    seqStart('opening');
+    lock(1320);
+    applyState();
+    confettiBurst(90);
+    setTimeout(function () { launchFirework(); }, 700);
+    setTimeout(function () { launchFirework(); }, 1150);
+  }
+
+  function closeBook() {
+    if (!isOpen) return;
+    isOpen = false;
+    pageIndex = 0;
+    sfxClose();
+    resetSurprise();
+    seqStart('closing');
+    lock(1320);
+    applyState();
+  }
+
+  function nextPage() {
+    if (!isOpen || busy) return;
+    const step = MOBILE ? 1 : 2;
+    if (pageIndex >= MAX_PAGE) return;
+    pageIndex = Math.min(MAX_PAGE, pageIndex + step);
+    sfxPage();
+    lock(FLIP_MS);
+    applyState();
+    if (pageIndex === MAX_PAGE) confettiBurst(60);
+  }
+
+  function prevPage() {
+    if (!isOpen || busy) return;
+    if (pageIndex === 0) { closeBook(); return; }
+    const step = MOBILE ? 1 : 2;
+    pageIndex = Math.max(0, pageIndex - step);
+    sfxPage();
+    lock(FLIP_MS);
+    applyState();
+  }
+
+  /* ---- "Read it again" ------------------------------------------
+     Every leaf is flipped back ONE AT A TIME (flipping them together
+     would cross the 3D planes and glitch), then the cover closes,
+     the book slides back and it opens fresh on page 1.              */
+  const REWIND_MS = 420;
+  let rewindTimer = null;
+
+  function restart() {
+    if (busy || !isOpen) return;
+    resetSurprise();
+    lock(99999);                        // nothing else can be clicked
+    document.body.classList.add('rewind');
+
+    (function tick() {
+      if (pageIndex <= 0) {
+        rewindTimer = setTimeout(function () {
+          document.body.classList.remove('rewind');
+          closeBook();                  // cover closes, book slides back
+          setTimeout(function () {      // then opens fresh at page 1
+            clearTimeout(busyTimer);
+            busy = false;
+            openBook();
+          }, 1360);
+        }, REWIND_MS + 90);
+        return;
+      }
+      const step = (pageIndex % 2 === 1) ? 1 : 2;   // one leaf per step
+      pageIndex = Math.max(0, pageIndex - step);
+      applyState();
+      sfxPage(true);                                // sound on every leaf
+      rewindTimer = setTimeout(tick, REWIND_MS);
+    })();
+  }
+
+  /* =========================================================
+     6. SURPRISE
+     ========================================================= */
+  let surpriseUnlocked = false;
+
+  function unlockSurprise() {
+    if (surpriseUnlocked) return;
+    surpriseUnlocked = true;
+
+    const box = document.getElementById('surpriseBox');
+    const btn = document.getElementById('unlockBtn');
+    if (btn) {
+      btn.style.transition = 'opacity .35s, transform .35s';
+      btn.style.opacity = '0';
+      btn.style.transform = 'scale(.85)';
+      btn.style.pointerEvents = 'none';
+      setTimeout(function () { btn.style.display = 'none'; }, 360);
+    }
+    if (box) box.classList.add('revealed');
+
+    sfxChime();
+    confettiBurst(140);
+    setTimeout(launchFirework, 250);
+    setTimeout(launchFirework, 650);
+  }
+
+  function resetSurprise() {
+    surpriseUnlocked = false;
+    const box = document.getElementById('surpriseBox');
+    const btn = document.getElementById('unlockBtn');
+    if (box) box.classList.remove('revealed');
+    if (btn) {
+      btn.style.display = '';
+      btn.style.opacity = '1';
+      btn.style.transform = '';
+      btn.style.pointerEvents = '';
+    }
+  }
+
+  /* =========================================================
+     7. EVENT WIRING
+     ========================================================= */
+  document.getElementById('openBtn').addEventListener('click', function (e) {
+    e.stopPropagation();
+    openBook();
+  });
+
+  prevBtn.addEventListener('click', prevPage);
+  nextBtn.addEventListener('click', nextPage);
+
+  // tap the right half of the book to go next, left half to go back
+  book.addEventListener('click', function (e) {
+    if (!isOpen) return;
+    if (e.target.closest('button')) return;
+    const rect = book.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    if (x > rect.width / 2) nextPage(); else prevPage();
+  });
+
+  // restart + unlock (delegated — they live inside pages)
+  document.addEventListener('click', function (e) {
+    if (e.target.closest('#restartBtn')) restart();
+    if (e.target.closest('#unlockBtn')) unlockSurprise();
+  });
+
+  // keyboard
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowRight') { if (!isOpen) openBook(); else nextPage(); }
+    else if (e.key === 'ArrowLeft') { if (isOpen) prevPage(); }
+    else if (e.key === 'Escape') { if (isOpen) closeBook(); }
+    else if (e.key === ' ') { e.preventDefault(); if (!isOpen) openBook(); else nextPage(); }
+  });
+
+  // swipe
+  let sx = 0, sy = 0, st = 0;
+  document.addEventListener('touchstart', function (e) {
+    const t = e.touches[0];
+    sx = t.clientX; sy = t.clientY; st = Date.now();
+  }, { passive: true });
+
+  document.addEventListener('touchend', function (e) {
+    const t = e.changedTouches[0];
+    const dx = t.clientX - sx, dy = t.clientY - sy;
+    const dt = Date.now() - st;
+    if (dt > 700) return;
+    if (Math.abs(dx) < 46 || Math.abs(dx) < Math.abs(dy)) return;
+    if (dx < 0) { if (!isOpen) openBook(); else nextPage(); }
+    else { if (isOpen) prevPage(); }
+  }, { passive: true });
+
+  window.addEventListener('resize', function () { layout(); resizeCanvas(); });
+  window.addEventListener('orientationchange', function () {
+    setTimeout(function () { layout(); resizeCanvas(); }, 220);
+  });
+
+  /* =========================================================
+     8. FULLSCREEN
+     ========================================================= */
+  const fsBtn = document.getElementById('fsBtn');
+  fsBtn.addEventListener('click', function () {
+    const el = document.documentElement;
+    if (!document.fullscreenElement) {
+      (el.requestFullscreen || el.webkitRequestFullscreen || function () {}).call(el);
+    } else {
+      (document.exitFullscreen || document.webkitExitFullscreen || function () {}).call(document);
+    }
+  });
+
+  /* =========================================================
+     9. AUDIO  (Web Audio API — no external files)
+     ========================================================= */
+  let actx = null, masterGain = null, musicGain = null, sfxGain = null;
+  let noiseBuf = null;
+  let muted = false;
+  let musicTimer = null;
+  let musicRunning = false;
+
+  function ensureAudio() {
+    if (actx) {
+      if (actx.state === 'suspended') actx.resume();
+      return;
+    }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+
+    actx = new AC();
+    masterGain = actx.createGain();
+    masterGain.gain.value = muted ? 0 : 0.55;
+    masterGain.connect(actx.destination);
+
+    sfxGain = actx.createGain();
+    sfxGain.gain.value = 0.9;
+    sfxGain.connect(masterGain);
+
+    musicGain = actx.createGain();
+    musicGain.gain.value = 0.0001;
+    musicGain.connect(masterGain);
+
+    // pre-render a noise buffer for page-turn / whoosh sounds
+    const len = Math.floor(actx.sampleRate * 1.2);
+    noiseBuf = actx.createBuffer(1, len, actx.sampleRate);
+    const data = noiseBuf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  }
+
+  /* ---- soft musical note ---- */
+  function tone(freq, dur, type, vol, dest, delay) {
+    if (!actx) return;
+    const t = actx.currentTime + (delay || 0);
+    const o = actx.createOscillator();
+    const g = actx.createGain();
+    o.type = type || 'sine';
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g);
+    g.connect(dest || sfxGain);
+    o.start(t);
+    o.stop(t + dur + 0.06);
+  }
+
+  /* ---- page turn whoosh ---- */
+  function whoosh(short) {
+    if (!actx || !noiseBuf) return;
+    const t = actx.currentTime;
+    const src = actx.createBufferSource();
+    src.buffer = noiseBuf;
+
+    // soft, low page "swish" — no sharp attack, so it never clicks
+    // short=true is the quick version used by the "Read it again" rewind,
+    // so its tail never runs into the next page-turn sound
+    const bp = actx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 0.7;
+    bp.frequency.setValueAtTime(short ? 300 : 340, t);
+    bp.frequency.exponentialRampToValueAtTime(short ? 1150 : 1500, t + (short ? 0.16 : 0.30));
+
+    const g = actx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(short ? 0.17 : 0.20, t + (short ? 0.07 : 0.14));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + (short ? 0.30 : 0.52));
+
+    src.connect(bp); bp.connect(g); g.connect(sfxGain);
+    src.start(t);
+    src.stop(t + (short ? 0.36 : 0.6));
+  }
+
+  let lastWhoosh = 0;
+  function sfxPage(short) {
+    // never stack two page-turn sounds on top of each other
+    const now = performance.now();
+    if (now - lastWhoosh < 300) return;
+    lastWhoosh = now;
+    whoosh(short);
+  }
+
+  function sfxOpen() {
+    whoosh();
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach(function (f, i) { tone(f, 0.9, 'sine', 0.16, sfxGain, 0.12 + i * 0.09); });
+  }
+
+  function sfxClose() {
+    whoosh();
+    tone(392, 0.6, 'sine', 0.12, sfxGain, 0.05);
+    tone(261.63, 0.8, 'sine', 0.12, sfxGain, 0.22);
+  }
+
+  function sfxChime() {
+    const notes = [659.25, 783.99, 987.77, 1174.66, 1318.51];
+    notes.forEach(function (f, i) { tone(f, 1.2, 'triangle', 0.15, sfxGain, i * 0.085); });
+    tone(523.25, 1.8, 'sine', 0.10, sfxGain, 0);
+  }
+
+  /* ---- looping background celebration music ---- */
+  const CHORDS = [
+    [0, 4, 7, 12],    // C
+    [-3, 0, 4, 9],    // Am
+    [-7, -3, 0, 5],   // F
+    [-5, -1, 2, 7]    // G
+  ];
+  const BASE_FREQ = 523.25;
+
+  function semiFreq(s) { return BASE_FREQ * Math.pow(2, s / 12); }
+
+  let chordIdx = 0, noteIdx = 0;
+
+  function musicTick() {
+    if (!actx) return;
+    const chord = CHORDS[chordIdx];
+    const f = semiFreq(chord[noteIdx]);
+
+    tone(f, 1.5, 'sine', 0.16, musicGain, 0);
+    tone(f * 2, 0.7, 'triangle', 0.045, musicGain, 0);
+    if (noteIdx === 0) {
+      tone(semiFreq(chord[0] - 12), 3.2, 'sine', 0.12, musicGain, 0);
+    }
+
+    noteIdx++;
+    if (noteIdx >= 4) { noteIdx = 0; chordIdx = (chordIdx + 1) % CHORDS.length; }
+  }
+
+  function startMusic() {
+    if (!actx || musicRunning) return;
+    musicRunning = true;
+    musicGain.gain.cancelScheduledValues(actx.currentTime);
+    musicGain.gain.setValueAtTime(0.0001, actx.currentTime);
+    musicGain.gain.linearRampToValueAtTime(0.55, actx.currentTime + 1.6);
+
+    musicTick();
+    musicTimer = setInterval(musicTick, 520);
+  }
+
+  function stopMusic() {
+    musicRunning = false;
+    if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+  }
+
+  /* ---- mute toggle ---- */
+  const muteBtn = document.getElementById('muteBtn');
+  const iconSound = document.getElementById('iconSound');
+
+  function refreshMuteIcon() {
+    muteBtn.classList.toggle('off', muted);
+    iconSound.innerHTML = muted
+      ? '<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9l5 6M21 9l-5 6"/>'
+      : '<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9a4 4 0 0 1 0 6"/><path d="M19.5 6.5a7.5 7.5 0 0 1 0 11"/>';
+  }
+
+  muteBtn.addEventListener('click', function () {
+    muted = !muted;
+    ensureAudio();
+    if (actx) {
+      masterGain.gain.cancelScheduledValues(actx.currentTime);
+      masterGain.gain.linearRampToValueAtTime(muted ? 0 : 0.55, actx.currentTime + 0.15);
+    }
+    if (!muted && isOpen && !musicRunning) startMusic();
+    refreshMuteIcon();
+  });
+
+  refreshMuteIcon();
+
+  /* =========================================================
+     10. CANVAS FX — stars, fireworks, confetti
+     ========================================================= */
+  const cv = document.getElementById('fx');
+  const cx = cv.getContext('2d');
+  let W = 0, H = 0, DPR = 1;
+
+  const stars = [];
+  const sparks = [];    // firework particles
+  const confetti = [];  // confetti pieces
+
+  const CONF_COLORS = ['#e8c86a', '#f7e3a1', '#ffffff', '#8fb7ff', '#ffd76e', '#c9a227', '#fff6d0', '#a8c4ff'];
+
+  function resizeCanvas() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    cv.width = Math.floor(W * DPR);
+    cv.height = Math.floor(H * DPR);
+    cv.style.width = W + 'px';
+    cv.style.height = H + 'px';
+    cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+    // rebuild the starfield
+    stars.length = 0;
+    const n = Math.max(60, Math.round(W * H / 9000));
+    for (let i = 0; i < n; i++) {
+      stars.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: Math.random() * 1.3 + 0.3,
+        p: Math.random() * Math.PI * 2,
+        s: Math.random() * 1.6 + 0.5
+      });
+    }
+  }
+
+  function launchFirework(x, y) {
+    if (sparks.length > 700) return;
+
+    x = (x === undefined) ? (W * 0.12 + Math.random() * W * 0.76) : x;
+    y = (y === undefined) ? (H * 0.10 + Math.random() * H * 0.42) : y;
+
+    const hue = Math.random() < 0.55 ? (38 + Math.random() * 20) : (200 + Math.random() * 60);
+    const count = MOBILE ? 34 : 52;
+
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = Math.random() * 4.4 + 1.1;
+      sparks.push({
+        x: x, y: y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        life: 1,
+        decay: 0.008 + Math.random() * 0.013,
+        size: Math.random() * 2.2 + 1,
+        hue: hue + (Math.random() * 34 - 17)
+      });
+    }
+  }
+
+  function confettiBurst(n) {
+    n = n || 80;
+    const cx0 = W / 2, cy0 = H * 0.28;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = Math.random() * 9 + 2;
+      confetti.push({
+        x: cx0 + (Math.random() - 0.5) * 80,
+        y: cy0 + (Math.random() - 0.5) * 40,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - 4,
+        g: 0.26,
+        rot: Math.random() * 6.28,
+        vr: (Math.random() - 0.5) * 0.34,
+        w: Math.random() * 9 + 4,
+        h: Math.random() * 5 + 2.5,
+        color: CONF_COLORS[Math.floor(Math.random() * CONF_COLORS.length)],
+        life: 1,
+        decay: 0.0035 + Math.random() * 0.0035
+      });
+    }
+  }
+
+  let lastT = performance.now();
+
+  function frame(now) {
+    const dt = Math.min(48, now - lastT) / 16.667;
+    lastT = now;
+
+    cx.clearRect(0, 0, W, H);
+
+    /* --- twinkling starfield --- */
+    for (let i = 0; i < stars.length; i++) {
+      const s = stars[i];
+      const a = 0.22 + 0.78 * Math.abs(Math.sin(now * 0.001 * s.s + s.p));
+      cx.globalAlpha = a;
+      cx.fillStyle = '#fff8e0';
+      cx.beginPath();
+      cx.arc(s.x, s.y, s.r, 0, 6.2832);
+      cx.fill();
+    }
+    cx.globalAlpha = 1;
+
+    /* --- fireworks --- */
+    cx.globalCompositeOperation = 'lighter';
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const p = sparks[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 0.984;
+      p.vy = p.vy * 0.984 + 0.05 * dt;
+      p.life -= p.decay * dt;
+
+      if (p.life <= 0) { sparks.splice(i, 1); continue; }
+
+      cx.globalAlpha = Math.max(0, p.life);
+      cx.fillStyle = 'hsl(' + p.hue.toFixed(0) + ',100%,' + (58 + 32 * p.life).toFixed(0) + '%)';
+      cx.beginPath();
+      cx.arc(p.x, p.y, p.size * p.life + 0.35, 0, 6.2832);
+      cx.fill();
+    }
+    cx.globalCompositeOperation = 'source-over';
+    cx.globalAlpha = 1;
+
+    /* --- confetti --- */
+    for (let i = confetti.length - 1; i >= 0; i--) {
+      const c = confetti[i];
+      c.x += c.vx * dt;
+      c.y += c.vy * dt;
+      c.vy += c.g * dt;
+      c.vx *= 0.994;
+      c.rot += c.vr * dt;
+      c.life -= c.decay * dt;
+
+      if (c.life <= 0 || c.y > H + 60) { confetti.splice(i, 1); continue; }
+
+      cx.save();
+      cx.translate(c.x, c.y);
+      cx.rotate(c.rot);
+      cx.globalAlpha = Math.min(1, c.life * 1.6);
+      cx.fillStyle = c.color;
+      cx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h * Math.abs(Math.cos(c.rot * 1.5)) + 0.7);
+      cx.restore();
+    }
+
+    requestAnimationFrame(frame);
+  }
+
+  /* =========================================================
+     11. DECOR — butterflies, sparkles
+     ========================================================= */
+  function makeButterflies() {
+    const svg =
+      '<svg viewBox="0 0 60 52">' +
+        '<g class="wing-l">' +
+          '<path d="M30 26C20 8 5 5 3 15c-1.6 8 9 13 27 11z" fill="url(#wingG)"/>' +
+          '<path d="M30 27C20 32 8 40 8 44c0 5 12 3 22-11z" fill="url(#wingG)" opacity=".82"/>' +
+        '</g>' +
+        '<g class="wing-r">' +
+          '<path d="M30 26C40 8 55 5 57 15c1.6 8-9 13-27 11z" fill="url(#wingG)"/>' +
+          '<path d="M30 27C40 32 52 40 52 44c0 5-12 3-22-11z" fill="url(#wingG)" opacity=".82"/>' +
+        '</g>' +
+        '<ellipse cx="30" cy="27" rx="1.7" ry="9" fill="#f3dfa4"/>' +
+        '<path d="M30 18c-3-5-6-7-8-8M30 18c3-5 6-7 8-8" stroke="#e8c86a" stroke-width="1.2" fill="none" stroke-linecap="round"/>' +
+      '</svg>';
+
+    ['bf1', 'bf2', 'bf3'].forEach(function (cls) {
+      const d = document.createElement('div');
+      d.className = 'butterfly ' + cls;
+      d.innerHTML = svg;
+      document.body.appendChild(d);
+    });
+  }
+
+  function makeSparkles() {
+    for (let i = 0; i < 16; i++) {
+      const s = document.createElement('div');
+      s.className = 'sparkle';
+      s.style.left = (Math.random() * 100).toFixed(1) + 'vw';
+      s.style.top = (55 + Math.random() * 45).toFixed(1) + 'vh';
+      s.style.animationDuration = (6 + Math.random() * 9).toFixed(1) + 's';
+      s.style.animationDelay = '-' + (Math.random() * 10).toFixed(1) + 's';
+      s.style.opacity = (0.4 + Math.random() * 0.6).toFixed(2);
+      document.body.appendChild(s);
+    }
+  }
+
+  /* =========================================================
+     12. BOOT
+     ========================================================= */
+  function boot() {
+    resizeCanvas();
+    layout();
+    makeButterflies();
+    makeSparkles();
+    requestAnimationFrame(frame);
+
+    // ambient fireworks while on the cover
+    setInterval(function () {
+      if (document.hidden) return;
+      if (sparks.length < 260 && (Math.random() < 0.6 || !isOpen)) launchFirework();
+    }, 2300);
+
+    // hide loader
+    setTimeout(function () {
+      document.getElementById('loader').classList.add('hide');
+    }, 700);
+  }
+
+  if (document.readyState === 'complete') boot();
+  else window.addEventListener('load', boot);
+
+  // unlock audio on the very first gesture (browser autoplay policy)
+  ['pointerdown', 'keydown'].forEach(function (ev) {
+    window.addEventListener(ev, function once() {
+      ensureAudio();
+      window.removeEventListener(ev, once);
+    }, { once: true });
+  });
+
+})();
+</script>
+</body>
+</html>
